@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>En Busca de la 33 - Aston Martin Arcade</title>
+    <style>
+        /* Variables de diseño */
+        :root {
+            --aston-green: #004225;
+            --neon-lime: #c4ff00;
+            --neon-blue: #00f0ff;
+            --bg-color: #05070a;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: #ffffff;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            aspect-ratio: 4 / 3;
+            background-color: #0b0f19;
+            border: 4px solid var(--neon-lime);
+            border-radius: 12px;
+            box-shadow: 0 0 35px rgba(196, 255, 0, 0.25);
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Avatar del Alumno */
+        #avatarContainer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 3px solid var(--neon-lime);
+            box-shadow: 0 0 15px rgba(196, 255, 0, 0.5);
+            overflow: hidden;
+            z-index: 10;
+            background-color: #222;
+            transition: all 0.3s ease;
+        }
+
+        #avatarContainer:hover {
+            transform: scale(1.1) rotate(5deg);
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.8);
+        }
+
+        #avatarImage {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Marcadores en pantalla / HUD */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            gap: 15px;
+            font-weight: 800;
+            font-size: 1rem;
+            letter-spacing: 1px;
+            z-index: 8;
+            pointer-events: none;
+        }
+
+        .hud-panel {
+            background: rgba(11, 15, 25, 0.85);
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+        }
+
+        .hud-label {
+            color: #8f92a1;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+        }
+
+        .hud-value {
+            color: #fff;
+            text-shadow: 0 0 8px rgba(255,255,255,0.3);
+        }
+
+        #scoreVal { color: var(--neon-lime); font-size: 1.2rem; }
+
+        /* Estilo general para pantallas sobrepuestas (Menús) */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 7, 10, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            padding: 40px;
+            text-align: center;
+            transition: opacity 0.4s ease;
+        }
+
+        .screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin: 0 0 10px 0;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, var(--neon-lime), var(--neon-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 8px rgba(196,255,0,0.3));
+        }
+
+        .subtitle {
+            color: #8f92a1;
+            font-size: 1.1rem;
+            margin-bottom: 25px;
+            max-width: 550px;
+            line-height: 1.5;
+        }
+
+        /* Instrucciones de controles visuales */
+        .instructions {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 15px 20px;
+            margin-bottom: 30px;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .instruction-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+        .instruction-item:last-child { margin-bottom: 0; }
+
+        .key-icon {
+            background: #171c28;
+            border: 2px solid #3d465c;
+            border-bottom-width: 4px;
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-right: 15px;
+            min-width: 110px;
+            text-align: center;
+            color: #e2e4e9;
+        }
+
+        /* Botón de Sonido / Silenciar */
+        #audioToggle {
+            position: absolute;
+            top: 20px;
+            left: 350px; /* Posicionado junto al HUD de forma limpia */
+            background: rgba(11, 15, 25, 0.9);
+            border: 2px solid var(--neon-lime);
+            color: white;
+            padding: 10px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            z-index: 25; /* Siempre por encima para poder silenciar incluso en menús */
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            box-shadow: 0 0 10px rgba(196, 255, 0, 0.3);
+            transition: all 0.2s ease-in-out;
+        }
+        
+        #audioToggle:hover {
+            background: #1c2336;
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(196, 255, 0, 0.6);
+        }
+
+        /* Botones de acción principal */
+        .btn {
+            background: linear-gradient(135deg, var(--neon-lime) 0%, #9bc700 100%);
+            color: #05070a;
+            border: none;
+            padding: 16px 36px;
+            font-size: 1.15rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(196, 255, 0, 0.3);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .btn:hover {
+            transform: translateY(-3px) scale(1.03);
+            box-shadow: 0 8px 25px rgba(196, 255, 0, 0.5);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Panel de fin de juego */
+        .game-over-stats {
+            margin: 15px 0 30px 0;
+            display: flex;
+            gap: 20px;
+        }
+
+        .stat-box {
+            background: #0f1322;
+            border: 1px solid rgba(255,255,255,0.05);
+            padding: 12px 20px;
+            border-radius: 8px;
+            min-width: 140px;
+        }
+
+        .stat-num {
+            font-size: 2rem;
+            font-weight: 900;
+            margin-top: 5px;
+        }
+
+        #finalScore { color: var(--neon-lime); }
+        #maxScore { color: #00ff66; }
+
+        /* Controles móviles en pantalla */
+        #mobileControls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            pointer-events: none;
+            z-index: 6;
+        }
+        .touch-zone {
+            flex: 1;
+            height: 100%;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        #bottomMessage {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 0.8rem;
+            pointer-events: none;
+            z-index: 5;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gameContainer">
+        <!-- Avatar del alumno (Actualizado con tu nueva imagen de circuito de manera segura) -->
+        <div id="avatarContainer">
+            <img id="avatarImage" src="https://i.postimg.co/4xr8jQTB/image.png" referrerpolicy="no-referrer" onerror="this.src='https://picsum.photos/150/150?grayscale'" alt="Avatar Alumno">
+        </div>
+
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="hud-panel">
+                <span class="hud-label">ADELANTADOS</span>
+                <span id="scoreVal" class="hud-value">0</span>
+            </div>
+            <div class="hud-panel">
+                <span class="hud-label">VELOCIDAD</span>
+                <span id="speedVal" class="hud-value" style="color: var(--neon-lime);">0 km/h</span>
+            </div>
+        </div>
+
+        <!-- Botón de silenciar audio (Muy visible en la barra superior de juego) -->
+        <button id="audioToggle">
+            <span id="audioIcon">🔊</span> <span id="audioText">Silenciar</span>
+        </button>
+
+        <!-- Zonas táctiles invisibles -->
+        <div id="mobileControls">
+            <div class="touch-zone" id="touchLeft"></div>
+            <div class="touch-zone" id="touchRight"></div>
+        </div>
+
+        <!-- Pantalla de Inicio -->
+        <div id="startScreen" class="screen">
+            <h1>EN BUSCA DE LA 33</h1>
+            <p class="subtitle">Súbete al legendario Aston Martin. Ahora con audio real de Fórmula 1 cargado desde Pixabay. ¡Siente los motores de verdad!</p>
+            
+            <div class="instructions">
+                <div class="instruction-item">
+                    <div class="key-icon">A / D o ← / →</div>
+                    <span>Mueve tu coche a la izquierda o derecha para cambiar de carril.</span>
+                </div>
+                <div class="instruction-item">
+                    <div class="key-icon">LA REGLA</div>
+                    <span>¡Paso obligatorio por el carril libre! Los coches rivales bloquean su carril por completo.</span>
+                </div>
+            </div>
+
+            <button id="startBtn" class="btn">Iniciar Desafío</button>
+        </div>
+
+        <!-- Pantalla de Fin de Juego -->
+        <div id="gameOverScreen" class="screen hidden">
+            <h1 id="gameOverTitle">FIN DE CARRERA</h1>
+            <p class="subtitle" id="gameOverMsg">Has invadido el carril de un rival o rozado los límites.</p>
+            
+            <div class="game-over-stats">
+                <div class="stat-box">
+                    <div class="hud-label">ADELANTAMIENTOS</div>
+                    <div id="finalScore" class="stat-num">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="hud-label">MÁXIMO HISTÓRICO</div>
+                    <div id="maxScore" class="stat-num">0</div>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="btn">Intentar de Nuevo</button>
+        </div>
+
+        <div id="bottomMessage">Motor real F1 activo — Encuentra el carril libre</div>
+
+        <!-- Canvas del Juego -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // RECURSOS DE AUDIO REALES
+        const F1_AUDIO_URL = 'https://cdn.pixabay.com/audio/2023/09/20/audio_f558b8849b.mp3'; // Motor F1
+        const CRASH_AUDIO_URL = 'https://archive.org/download/u_mgq59j5ayf-sound-effect-car-crash-394903/u_mgq59j5ayf-sound-effect-car-crash-394903.mp3'; // Choque real facilitado
+        
+        let audioMuted = false;
+        let audioCtx = null;
+        
+        // Búferes y fuentes de audio
+        let audioBuffer = null; // Motor F1
+        let crashBuffer = null; // Choque F1
+        let engineSource = null;
+        let engineGain = null;
+
+        // Gestión de resiliencia del motor de audio (Sintetizador por si falla internet o CORS)
+        let useSynthesizedEngine = false;
+        let useSynthesizedCrash = false;
+        
+        // Variables para el motor sintetizado de respaldo
+        let synthOsc1 = null;
+        let synthOsc2 = null;
+        let synthFilter = null;
+        let synthLFO = null;
+        let synthLFOGain = null;
+
+        // Gestión del DOM
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const hud = document.getElementById('hud');
+        const scoreSpan = document.getElementById('scoreVal');
+        const speedSpan = document.getElementById('speedVal');
+        const finalScoreSpan = document.getElementById('finalScore');
+        const maxScoreSpan = document.getElementById('maxScore');
+        const audioToggleBtn = document.getElementById('audioToggle');
+        const audioIcon = document.getElementById('audioIcon');
+        const audioText = document.getElementById('audioText');
+
+        const touchLeft = document.getElementById('touchLeft');
+        const touchRight = document.getElementById('touchRight');
+
+        // PRECARGA DE IMÁGENES REALES DE MONOPLAZAS CON EVITACIÓN DE BLOQUEO DE CORS
+        let playerImgLoaded = false;
+        let playerImgError = false;
+        const playerImg = new Image();
+        playerImg.referrerPolicy = "no-referrer"; 
+        playerImg.onload = () => { playerImgLoaded = true; };
+        playerImg.onerror = () => { playerImgError = true; };
+        playerImg.src = 'https://i.postimg.co/QtnjrzNw/image.png'; // Aston Martin (Jugador)
+
+        // Definición de Escuderías Rivales (1 a 5)
+        const rivalImagesData = [
+            { id: 1, name: 'Red Bull', src: 'https://i.postimg.co/KzVhWgQq/image.png', loaded: false, error: false },
+            { id: 2, name: 'Mercedes', src: 'https://i.postimg.co/QNTM3X5y/image.png', loaded: false, error: false },
+            { id: 3, name: 'McLaren', src: 'https://i.postimg.co/T3YGpGy9/image.png', loaded: false, error: false },
+            { id: 4, name: 'Williams', src: 'https://i.postimg.co/QdtGjbw8/image.png', loaded: false, error: false },
+            { id: 5, name: 'Alpine', src: 'https://i.postimg.co/sXCNG96B/image.png', loaded: false, error: false }
+        ];
+
+        const rivalImages = [];
+        rivalImagesData.forEach((data) => {
+            const img = new Image();
+            img.referrerPolicy = "no-referrer";
+            img.onload = () => { data.loaded = true; };
+            img.onerror = () => { data.error = true; };
+            img.src = data.src;
+            rivalImages.push({
+                img: img,
+                data: data
+            });
+        });
+
+        // Precarga asíncrona de los archivos de audio con manejo de fallos
+        async function preloadF1Audio() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                // 1. Intentar cargar el motor de F1
+                const motorResponse = await fetch(F1_AUDIO_URL);
+                if (motorResponse.ok) {
+                    const motorArrayBuffer = await motorResponse.arrayBuffer();
+                    audioBuffer = await audioCtx.decodeAudioData(motorArrayBuffer);
+                    useSynthesizedEngine = false;
+                    console.log("Motor de F1 real de Pixabay cargado con éxito.");
+                } else {
+                    useSynthesizedEngine = true;
+                }
+            } catch (error) {
+                console.warn("No se pudo decodificar el motor de audio externo. Se usará el sintetizador de respaldo.");
+                useSynthesizedEngine = true;
+            }
+
+            try {
+                // 2. Intentar cargar el sonido de choque de Archive.org facilitado
+                const crashResponse = await fetch(CRASH_AUDIO_URL);
+                if (crashResponse.ok) {
+                    const crashArrayBuffer = await crashResponse.arrayBuffer();
+                    crashBuffer = await audioCtx.decodeAudioData(crashArrayBuffer);
+                    useSynthesizedCrash = false;
+                    console.log("Audio de choque real de Archive.org cargado con éxito.");
+                } else {
+                    useSynthesizedCrash = true;
+                }
+            } catch (error) {
+                console.warn("No se pudo decodificar el sonido de colisión de Archive.org. Se usará el sintetizador de explosión de respaldo.");
+                useSynthesizedCrash = true;
+            }
+        }
+
+        // Ejecutar e iniciar el bucle del motor F1 real o el sintetizado
+        function startEngineAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioMuted) return;
+            
+            // Si ya está sonando, detenerlo primero
+            stopEngineAudio();
+
+            if (useSynthesizedEngine || !audioBuffer) {
+                startSynthesizedEngine();
+            } else {
+                try {
+                    engineSource = audioCtx.createBufferSource();
+                    engineSource.buffer = audioBuffer;
+                    engineSource.loop = true; 
+
+                    engineGain = audioCtx.createGain();
+                    engineGain.gain.setValueAtTime(0.4, audioCtx.currentTime); 
+
+                    engineSource.connect(engineGain);
+                    engineGain.connect(audioCtx.destination);
+                    engineSource.start(0);
+                } catch (e) {
+                    console.warn("Fallo al iniciar el búfer de Pixabay, cambiando a motor sintetizado.");
+                    useSynthesizedEngine = true;
+                    startSynthesizedEngine();
+                }
+            }
+        }
+
+        // Generador de sonido F1 de altas revoluciones usando Web Audio API puro
+        function startSynthesizedEngine() {
+            if (!audioCtx || audioMuted) return;
+
+            synthOsc1 = audioCtx.createOscillator();
+            synthOsc2 = audioCtx.createOscillator();
+            synthFilter = audioCtx.createBiquadFilter();
+            engineGain = audioCtx.createGain();
+
+            synthOsc1.type = 'sawtooth';
+            synthOsc2.type = 'triangle';
+
+            synthOsc1.frequency.setValueAtTime(60, audioCtx.currentTime);
+            synthOsc2.frequency.setValueAtTime(60.8, audioCtx.currentTime); 
+
+            synthFilter.type = 'lowpass';
+            synthFilter.frequency.setValueAtTime(450, audioCtx.currentTime);
+
+            engineGain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+
+            synthLFO = audioCtx.createOscillator();
+            synthLFOGain = audioCtx.createGain();
+            synthLFO.frequency.setValueAtTime(28, audioCtx.currentTime); 
+            synthLFOGain.gain.setValueAtTime(14, audioCtx.currentTime); 
+
+            synthLFO.connect(synthLFOGain);
+            synthLFOGain.connect(synthOsc1.frequency);
+            synthLFOGain.connect(synthOsc2.frequency);
+
+            synthOsc1.connect(synthFilter);
+            synthOsc2.connect(synthFilter);
+            synthFilter.connect(engineGain);
+            engineGain.connect(audioCtx.destination);
+
+            synthLFO.start(0);
+            synthOsc1.start(0);
+            synthOsc2.start(0);
+        }
+
+        function stopEngineAudio() {
+            if (engineSource) {
+                try { engineSource.stop(); } catch(e){}
+                engineSource = null;
+            }
+            if (synthOsc1) {
+                try { synthOsc1.stop(); } catch(e){}
+                synthOsc1 = null;
+            }
+            if (synthOsc2) {
+                try { synthOsc2.stop(); } catch(e){}
+                synthOsc2 = null;
+            }
+            if (synthLFO) {
+                try { synthLFO.stop(); } catch(e){}
+                synthLFO = null;
+            }
+        }
+
+        function setEnginePitch(speed) {
+            if (audioMuted) return;
+
+            if (useSynthesizedEngine) {
+                if (!synthOsc1 || !synthOsc2) return;
+                const targetFreq = 50 + (speed * 13.5);
+                synthOsc1.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.15);
+                synthOsc2.frequency.setTargetAtTime(targetFreq + 0.8, audioCtx.currentTime, 0.15);
+
+                if (synthFilter) {
+                    const filterFreq = 350 + (speed * 38);
+                    synthFilter.frequency.setTargetAtTime(filterFreq, audioCtx.currentTime, 0.15);
+                }
+            } else {
+                if (!engineSource) return;
+                const targetRate = 0.8 + (speed * 0.06); 
+                engineSource.playbackRate.setTargetAtTime(targetRate, audioCtx.currentTime, 0.15);
+            }
+        }
+
+        // Ejecutar sonido de choque (Reproduce el buffer real de Archive.org o el sintetizador)
+        function playCrashSound() {
+            if (!audioCtx || audioMuted) return;
+
+            const now = audioCtx.currentTime;
+
+            if (!useSynthesizedCrash && crashBuffer) {
+                try {
+                    const crashSource = audioCtx.createBufferSource();
+                    crashSource.buffer = crashBuffer;
+
+                    const crashGainNode = audioCtx.createGain();
+                    crashGainNode.gain.setValueAtTime(0.7, now); 
+
+                    crashSource.connect(crashGainNode);
+                    crashGainNode.connect(audioCtx.destination);
+                    crashSource.start(0);
+                } catch (e) {
+                    console.warn("No se pudo iniciar el buffer de choque real de Archive.org. Se usará el sintetizador.");
+                    playSynthesizedCrash(now);
+                }
+            } else {
+                playSynthesizedCrash(now);
+            }
+        }
+
+        // Sintetizador analógico de explosión de seguridad
+        function playSynthesizedCrash(now) {
+            const crashOsc = audioCtx.createOscillator();
+            const crashGain = audioCtx.createGain();
+            crashOsc.type = 'sawtooth';
+            crashOsc.frequency.setValueAtTime(160, now);
+            crashOsc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+
+            crashGain.gain.setValueAtTime(0.5, now);
+            crashGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+            crashOsc.connect(crashGain);
+            crashGain.connect(audioCtx.destination);
+
+            const boomOsc = audioCtx.createOscillator();
+            const boomGain = audioCtx.createGain();
+            boomOsc.type = 'sine';
+            boomOsc.frequency.setValueAtTime(90, now);
+            boomOsc.frequency.linearRampToValueAtTime(20, now + 0.5);
+
+            boomGain.gain.setValueAtTime(0.7, now);
+            boomGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+            boomOsc.connect(boomGain);
+            boomGain.connect(audioCtx.destination);
+
+            const bufferSize = audioCtx.sampleRate * 0.8; 
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+
+            const noiseSource = audioCtx.createBufferSource();
+            noiseSource.buffer = buffer;
+
+            const noiseFilter = audioCtx.createBiquadFilter();
+            noiseFilter.type = 'bandpass'; 
+            noiseFilter.frequency.setValueAtTime(400, now);
+            noiseFilter.frequency.exponentialRampToValueAtTime(120, now + 0.7);
+
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(0.4, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+
+            noiseSource.connect(noiseFilter);
+            noiseFilter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+
+            crashOsc.start(now);
+            boomOsc.start(now);
+            noiseSource.start(now);
+
+            crashOsc.stop(now + 0.5);
+            boomOsc.stop(now + 0.7);
+            noiseSource.stop(now + 0.8);
+        }
+
+        // --- SISTEMA DEL JUEGO ---
+        let state = 'START';
+        let score = 0;
+        let hiScore = localStorage.getItem('f1_33_hiscore') || 0;
+        let highwaySpeed = 8;
+        let roadOffset = 0;
+        let roadColor = '#131722';
+
+        const lanesCount = 4;
+        const laneWidth = 105;
+        const highwayWidth = laneWidth * lanesCount;
+        const startX = (canvas.width - highwayWidth) / 2;
+
+        const player = {
+            x: canvas.width / 2,
+            y: 480,
+            width: 46,
+            height: 75,
+            moveSpeed: 10,
+            color: '#004225',
+            trimColor: '#c4ff00'
+        };
+
+        let rivals = [];
+        const rivalColors = ['#ff1801', '#00f0ff', '#bd00ff', '#ffaa00', '#ffffff'];
+        let decorations = [];
+        let finishLines = [];
+
+        function initializeScenery() {
+            decorations = [];
+            finishLines = [];
+            for (let y = -100; y < canvas.height + 200; y += 150) {
+                decorations.push({ x: startX - 45, y: y, type: 'tree', side: 'left' });
+                decorations.push({ x: startX - 100, y: y + 50, type: 'light', side: 'left' });
+                decorations.push({ x: startX + highwayWidth + 45, y: y + 70, type: 'tree', side: 'right' });
+                decorations.push({ x: startX + highwayWidth + 100, y: y + 120, type: 'light', side: 'right' });
+            }
+        }
+
+        const keys = {};
+        window.addEventListener('keydown', (e) => { keys[e.key] = true; });
+        window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+
+        let touchLeftActive = false;
+        let touchRightActive = false;
+
+        touchLeft.addEventListener('touchstart', (e) => { e.preventDefault(); touchLeftActive = true; });
+        touchLeft.addEventListener('touchend', () => { touchLeftActive = false; });
+        touchRight.addEventListener('touchstart', (e) => { e.preventDefault(); touchRightActive = true; });
+        touchRight.addEventListener('touchend', () => { touchRightActive = false; });
+
+        window.addEventListener('DOMContentLoaded', preloadF1Audio);
+
+        audioToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            audioMuted = !audioMuted;
+            if (audioMuted) {
+                audioIcon.innerText = "🔇";
+                audioText.innerText = "Activar sonido";
+                stopEngineAudio();
+            } else {
+                audioIcon.innerText = "🔊";
+                audioText.innerText = "Silenciar";
+                if (!audioCtx) preloadF1Audio().then(startEngineAudio);
+                else {
+                    audioCtx.resume();
+                    startEngineAudio();
+                }
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (!audioCtx) {
+                preloadF1Audio().then(() => {
+                    startEngineAudio();
+                    startGame();
+                });
+            } else {
+                audioCtx.resume();
+                startEngineAudio();
+                startGame();
+            }
+        });
+
+        restartBtn.addEventListener('click', () => {
+            startEngineAudio();
+            startGame();
+        });
+
+        function startGame() {
+            state = 'PLAYING';
+            score = 0;
+            highwaySpeed = 8;
+            player.x = canvas.width / 2;
+            rivals = [];
+            spawnTimer = 0;
+            
+            initializeScenery();
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+        }
+
+        function triggerGameOver() {
+            state = 'GAMEOVER';
+            stopEngineAudio();
+            playCrashSound(); 
+            
+            if (score > hiScore) {
+                hiScore = score;
+                localStorage.setItem('f1_33_hiscore', hiScore);
+            }
+
+            finalScoreSpan.innerText = score;
+            maxScoreSpan.innerText = hiScore;
+
+            hud.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        function spawnRivalWall() {
+            const freeLane = Math.floor(Math.random() * lanesCount);
+
+            for (let lane = 0; lane < lanesCount; lane++) {
+                if (lane === freeLane) continue;
+
+                const x = startX + (lane * laneWidth) + (laneWidth / 2);
+                const speed = 1.5;
+                const color = rivalColors[Math.floor(Math.random() * rivalColors.length)];
+
+                // Selección aleatoria del tipo de coche rival (1 a 5)
+                const rivalType = Math.floor(Math.random() * 5) + 1;
+
+                rivals.push({
+                    lane: lane,
+                    x: x,
+                    y: -120,
+                    width: 46,
+                    height: 75,
+                    speed: speed,
+                    color: color,
+                    overtaken: false,
+                    type: rivalType
+                });
+            }
+
+            if (Math.random() < 0.4) {
+                finishLines.push({ y: -240 });
+            }
+        }
+
+        // DIBUJAR COCHE (Con soporte para imágenes reales y respaldo vectorial avanzado con colores oficiales)
+        function drawF1Car(cx, cy, width, height, bodyColor, trimColor, isPlayer = false, rivalType = 1) {
+            ctx.save();
+            ctx.translate(cx, cy);
+
+            if (isPlayer && playerImgLoaded && !playerImgError && playerImg.complete) {
+                // Dibujar la imagen real del Aston Martin
+                ctx.drawImage(playerImg, -width / 2, -height / 2, width, height);
+            } else if (!isPlayer) {
+                const rImgObj = rivalImages[rivalType - 1];
+                if (rImgObj && rImgObj.data.loaded && !rImgObj.data.error && rImgObj.img.complete) {
+                    ctx.drawImage(rImgObj.img, -width / 2, -height / 2, width, height);
+                } else {
+                    drawFallbackF1(width, height, isPlayer, rivalType, bodyColor, trimColor);
+                }
+            } else {
+                drawFallbackF1(width, height, isPlayer, rivalType, bodyColor, trimColor);
+            }
+
+            ctx.restore();
+        }
+
+        // Dibujo vectorial de respaldo si las imágenes no han cargado aún
+        function drawFallbackF1(width, height, isPlayer, rivalType, bodyColor, trimColor) {
+            // Neumáticos
+            ctx.fillStyle = '#090a0f';
+            ctx.fillRect(-width * 0.65, height * 0.15, width * 0.32, height * 0.28);
+            ctx.fillRect(width * 0.33, height * 0.15, width * 0.32, height * 0.28);
+            ctx.fillRect(-width * 0.62, -height * 0.38, width * 0.28, height * 0.22);
+            ctx.fillRect(width * 0.34, -height * 0.38, width * 0.28, height * 0.22);
+
+            // Suspensiones
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = '#444c5c';
+            ctx.beginPath();
+            ctx.moveTo(-width * 0.4, height * 0.27); ctx.lineTo(width * 0.4, height * 0.27);
+            ctx.moveTo(-width * 0.4, -height * 0.28); ctx.lineTo(width * 0.4, -height * 0.28);
+            ctx.stroke();
+
+            // Determinar colores según equipo para el render vectorial
+            let mainColor = '#ff1801';
+            let accentColor = '#ffffff';
+            let secondaryColor = '#000000';
+
+            if (isPlayer) {
+                mainColor = '#004225'; // Aston Martin
+                accentColor = '#c4ff00';
+                secondaryColor = '#00311a';
+            } else {
+                switch(rivalType) {
+                    case 1: // Red Bull
+                        mainColor = '#0b142c';
+                        accentColor = '#ffcc00';
+                        secondaryColor = '#e10600';
+                        break;
+                    case 2: // Mercedes
+                        mainColor = '#2b2b2b';
+                        accentColor = '#00a398';
+                        secondaryColor = '#ffffff';
+                        break;
+                    case 3: // McLaren
+                        mainColor = '#ff8700';
+                        accentColor = '#5c5c5c';
+                        secondaryColor = '#000000';
+                        break;
+                    case 4: // Williams
+                        mainColor = '#005aff';
+                        accentColor = '#ffffff';
+                        secondaryColor = '#002f9c';
+                        break;
+                    case 5: // Alpine
+                        mainColor = '#0090ff';
+                        accentColor = '#ff51b5';
+                        secondaryColor = '#000000';
+                        break;
+                }
+            }
+
+            // Alerón trasero
+            ctx.fillStyle = '#0d111a';
+            ctx.fillRect(-width * 0.62, height * 0.38, width * 1.24, height * 0.12);
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(-width * 0.64, height * 0.35, width * 0.08, height * 0.15);
+            ctx.fillRect(width * 0.56, height * 0.35, width * 0.08, height * 0.15);
+
+            // Pontones laterales
+            ctx.fillStyle = mainColor;
+            ctx.beginPath();
+            ctx.moveTo(-width * 0.48, height * 0.2);
+            ctx.lineTo(-width * 0.42, -height * 0.1);
+            ctx.lineTo(width * 0.42, -height * 0.1);
+            ctx.lineTo(width * 0.48, height * 0.2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Chasis central
+            ctx.fillStyle = mainColor;
+            ctx.fillRect(-width * 0.24, -height * 0.4, width * 0.48, height * 0.8);
+
+            // Nariz frontal
+            ctx.beginPath();
+            ctx.moveTo(-width * 0.2, -height * 0.4);
+            ctx.lineTo(width * 0.2, -height * 0.4);
+            ctx.lineTo(width * 0.12, -height * 0.52);
+            ctx.lineTo(-width * 0.12, -height * 0.52);
+            ctx.closePath();
+            ctx.fill();
+
+            // Punta de la nariz
+            ctx.fillStyle = accentColor;
+            ctx.beginPath();
+            ctx.moveTo(-width * 0.12, -height * 0.46);
+            ctx.lineTo(width * 0.12, -height * 0.46);
+            ctx.lineTo(width * 0.1, -height * 0.52);
+            ctx.lineTo(-width * 0.1, -height * 0.52);
+            ctx.closePath();
+            ctx.fill();
+
+            // Alerón delantero
+            ctx.fillStyle = '#0d111a';
+            ctx.fillRect(-width * 0.58, -height * 0.52, width * 1.16, height * 0.08);
+            ctx.fillStyle = accentColor;
+            ctx.fillRect(-width * 0.58, -height * 0.54, width * 0.12, height * 0.03);
+            ctx.fillRect(width * 0.46, -height * 0.54, width * 0.12, height * 0.03);
+
+            // Detalles del cubremotor traseros
+            ctx.fillStyle = secondaryColor;
+            ctx.fillRect(-width * 0.08, height * 0.05, width * 0.16, height * 0.2);
+
+            // T-Cam y Casco
+            ctx.fillStyle = isPlayer ? '#00f0ff' : '#0d111a';
+            ctx.fillRect(-4, height * 0.1, 8, 5);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, -height * 0.05, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#111';
+            ctx.fillRect(-3.5, -height * 0.07, 7, 3);
+        }
+
+        function drawDecorations(dec) {
+            ctx.save();
+            ctx.translate(dec.x, dec.y);
+
+            if (dec.type === 'tree') {
+                ctx.fillStyle = '#3a2010';
+                ctx.fillRect(-4, 10, 8, 15);
+                ctx.fillStyle = '#0d5c34';
+                ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(18, 10); ctx.lineTo(-18, 10); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#117c46';
+                ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(14, 10); ctx.lineTo(-14, 10);
+                ctx.closePath(); ctx.fill();
+            } else if (dec.type === 'light') {
+                ctx.fillStyle = '#444c5c';
+                ctx.fillRect(-2, -30, 4, 60);
+                ctx.fillStyle = '#1a2336';
+                if (dec.side === 'left') {
+                    ctx.fillRect(0, -32, 12, 6);
+                    ctx.fillStyle = '#fffbcf'; ctx.fillRect(2, -30, 8, 3);
+                } else {
+                    ctx.fillRect(-12, -32, 12, 6);
+                    ctx.fillStyle = '#fffbcf'; ctx.fillRect(-10, -30, 8, 3);
+                }
+            }
+            ctx.restore();
+        }
+
+        // --- BUCLE PRINCIPAL ---
+        let lastTime = 0;
+        let spawnTimer = 0;
+
+        function gameLoop(time) {
+            const dt = time - lastTime;
+            lastTime = time;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Escenario Césped
+            ctx.fillStyle = '#143d22';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Escapes pintados del circuito
+            ctx.fillStyle = '#b81414';
+            ctx.fillRect(startX - 22, 0, 16, canvas.height);
+            ctx.fillRect(startX + highwayWidth + 6, 0, 16, canvas.height);
+            
+            ctx.fillStyle = '#ffffff';
+            let escapeOffset = roadOffset % 40;
+            for (let y = escapeOffset - 40; y < canvas.height; y += 40) {
+                ctx.fillRect(startX - 22, y, 16, 20);
+                ctx.fillRect(startX + highwayWidth + 6, y, 16, 20);
+            }
+
+            // Asfalto
+            ctx.fillStyle = roadColor;
+            ctx.fillRect(startX, 0, highwayWidth, canvas.height);
+
+            // Pianos laterales
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(startX - 6, 0, 6, canvas.height);
+            ctx.fillRect(startX + highwayWidth, 0, 6, canvas.height);
+            let pianoOffset = roadOffset % 60;
+            ctx.fillStyle = '#ff1801';
+            for (let y = pianoOffset - 60; y < canvas.height; y += 60) {
+                ctx.fillRect(startX - 6, y, 6, 30);
+                ctx.fillRect(startX + highwayWidth, y, 6, 30);
+            }
+
+            if (state === 'PLAYING') {
+                roadOffset = (roadOffset + highwaySpeed) % 60;
+            }
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            for (let l = 1; l < lanesCount; l++) {
+                const lx = startX + (l * laneWidth);
+                for (let y = roadOffset - 60; y < canvas.height; y += 60) {
+                    ctx.fillRect(lx - 2, y, 4, 25);
+                }
+            }
+
+            // Líneas de meta pintadas
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            for (let i = finishLines.length - 1; i >= 0; i--) {
+                let fl = finishLines[i];
+                if (state === 'PLAYING') fl.y += (highwaySpeed - 1.5);
+                
+                ctx.save();
+                ctx.fillStyle = '#ffffff';
+                for (let col = 0; col < highwayWidth; col += 20) {
+                    if ((col / 20) % 2 === 0) {
+                        ctx.fillRect(startX + col, fl.y, 20, 10);
+                        ctx.fillRect(startX + col + 10, fl.y + 10, 10, 10);
+                    } else {
+                        ctx.fillStyle = '#111115'; ctx.fillRect(startX + col, fl.y + 10, 20, 10);
+                        ctx.fillStyle = '#ffffff';
+                    }
+                }
+                ctx.restore();
+
+                if (fl.y > canvas.height + 50) finishLines.splice(i, 1);
+            }
+
+            // Mover y dibujar la decoración exterior
+            for (let dec of decorations) {
+                if (state === 'PLAYING') {
+                    dec.y += highwaySpeed;
+                    if (dec.y > canvas.height + 100) dec.y = -100;
+                }
+                drawDecorations(dec);
+            }
+
+            // LÓGICA DE ACTUALIZACIÓN
+            if (state === 'PLAYING') {
+                if (keys['ArrowLeft'] || keys['a'] || keys['A'] || touchLeftActive) player.x -= player.moveSpeed;
+                if (keys['ArrowRight'] || keys['d'] || keys['D'] || touchRightActive) player.x += player.moveSpeed;
+
+                const limitLeft = startX + (player.width / 2) + 5;
+                const limitRight = startX + highwayWidth - (player.width / 2) - 5;
+                if (player.x < limitLeft) player.x = limitLeft;
+                if (player.x > limitRight) player.x = limitRight;
+
+                highwaySpeed = 8 + (score * 0.15);
+                
+                setEnginePitch(highwaySpeed);
+
+                if (score >= 33) roadColor = '#1f2430';
+                else if (score >= 15) roadColor = '#1a1820';
+                else roadColor = '#12141c';
+
+                spawnTimer += dt || 16;
+                const currentSpawnInterval = Math.max(900, 2400 - (score * 45)); 
+
+                if (spawnTimer >= currentSpawnInterval) {
+                    spawnRivalWall();
+                    spawnTimer = 0;
+                }
+
+                let groupOvertakenChecked = false;
+                for (let i = rivals.length - 1; i >= 0; i--) {
+                    const rival = rivals[i];
+                    rival.y += (highwaySpeed - rival.speed);
+
+                    if (!rival.overtaken && rival.y > player.y) {
+                        rival.overtaken = true;
+                        if (!groupOvertakenChecked) {
+                            score++;
+                            groupOvertakenChecked = true;
+                        }
+                    }
+
+                    if (rival.y > canvas.height + 100) {
+                        rivals.splice(i, 1);
+                        continue;
+                    }
+
+                    // COLISIONES ULTRA ESTRICTAS POR CARRILES COMPLETOS
+                    const rivalLaneLeft = startX + (rival.lane * laneWidth);
+                    const rivalLaneRight = rivalLaneLeft + laneWidth;
+
+                    const playerLeft = player.x - (player.width / 2);
+                    const playerRight = player.x + (player.width / 2);
+
+                    const playerTop = player.y - (player.height / 2) + 6;
+                    const playerBottom = player.y + (player.height / 2) - 6;
+                    const rivalTop = rival.y - (rival.height / 2);
+                    const rivalBottom = rival.y + (rival.height / 2);
+
+                    const horizontalOverlap = playerLeft < rivalLaneRight && playerRight > rivalLaneLeft;
+                    const verticalOverlap = playerTop < rivalBottom && playerBottom > rivalTop;
+
+                    if (horizontalOverlap && verticalOverlap) {
+                        triggerGameOver();
+                    }
+                }
+
+                scoreSpan.innerText = score;
+                speedSpan.innerText = `${Math.floor(highwaySpeed * 32)} km/h`;
+            }
+
+            for (let rival of rivals) {
+                // Pasamos el tipo de coche del rival (1 a 5) para dibujarlo correctamente
+                drawF1Car(rival.x, rival.y, rival.width, rival.height, rival.color, '#111115', false, rival.type);
+            }
+
+            drawF1Car(player.x, player.y, player.width, player.height, player.color, player.trimColor, true);
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
